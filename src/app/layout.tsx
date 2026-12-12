@@ -6,6 +6,8 @@ import { RouteTracker } from "@/features/analytics/route-tracker";
 import { VPhimLogo } from "@/components/ui/logo";
 import { getSiteOrigin } from "@/lib/seo/config";
 import { WebSiteJsonLd } from "@/lib/seo/schema-org";
+import { getActiveMovieSource } from "@/features/movies/source.server";
+import { getMovieSourceMeta } from "@/features/movies/sources";
 import Link from "next/link";
 import "./globals.css";
 
@@ -60,6 +62,16 @@ export const metadata: Metadata = {
   },
 };
 
+async function FooterSourceLink() {
+  const source = await getActiveMovieSource();
+  const meta = getMovieSourceMeta(source);
+  return (
+    <a href={meta.homepageUrl} target="_blank" rel="noreferrer">
+      Nguồn phim: {meta.label}
+    </a>
+  );
+}
+
 export default function RootLayout({
   children,
 }: {
@@ -89,9 +101,15 @@ export default function RootLayout({
             <Link href="/kham-pha">Khám phá phim</Link>
             <Link href="/tai-khoan">Tài khoản</Link>
             <Link href="/dieu-khoan">Điều khoản & Bản quyền</Link>
-            <a href="https://kkphim.com" target="_blank" rel="noreferrer">
-              Nguồn phim: KKPhim
-            </a>
+            <Suspense
+              fallback={
+                <a href="https://kkphim.com" target="_blank" rel="noreferrer">
+                  Nguồn phim: KKPhim
+                </a>
+              }
+            >
+              <FooterSourceLink />
+            </Suspense>
           </nav>
         </footer>
       </body>

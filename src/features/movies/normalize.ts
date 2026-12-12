@@ -5,6 +5,7 @@ import type {
   CatalogOption,
   Episode,
 } from "./types";
+import type { MovieSourceId } from "./sources";
 import { safeMediaUrl } from "./media-policy";
 type Row = Record<string, unknown>;
 const obj = (v: unknown): Row =>
@@ -32,10 +33,21 @@ function image(v: unknown, base?: string) {
     "image",
   );
 }
-function summary(v: unknown, base?: string): MovieSummary {
+function summary(
+  v: unknown,
+  base?: string,
+  source?: MovieSourceId,
+): MovieSummary {
   const r = obj(v);
+  const rawId =
+    text(r._id) ||
+    (typeof r._id === "number" && Number.isFinite(r._id)
+      ? String(r._id)
+      : "") ||
+    text(r.slug);
+  const id = source === "vsmov" && rawId ? `vsmov:${rawId}` : rawId;
   return {
-    id: text(r._id) || text(r.slug),
+    id,
     slug: text(r.slug),
     title: text(r.name) || "Chưa có tên phim",
     originalTitle: text(r.origin_name) || null,
@@ -49,6 +61,7 @@ function summary(v: unknown, base?: string): MovieSummary {
 export function normalizeList(
   input: unknown,
   imageBase?: string,
+  source?: MovieSourceId,
 ): Page<MovieSummary> {
   const root = obj(input),
     data = root.data ? obj(root.data) : root,
@@ -57,7 +70,7 @@ export function normalizeList(
   return {
     items: arr(data.items)
       .filter((v) => text(obj(v).slug))
-      .map((v) => summary(v, base)),
+      .map((v) => summary(v, base, source)),
     page: Math.max(1, num(p.currentPage, 1)),
     totalPages: Math.max(
       1,
@@ -70,7 +83,10 @@ export function normalizeList(
     ),
   };
 }
-export function normalizeDetail(input: unknown): MovieDetail {
+export function normalizeDetail(
+  input: unknown,
+  source?: MovieSourceId,
+): MovieDetail {
   const root = obj(input),
     data = root.data ? obj(root.data) : root,
     m = obj(data.movie || data.item || data),
@@ -83,17 +99,18 @@ export function normalizeDetail(input: unknown): MovieDetail {
     .replace(/\s+/g, " ")
     .trim();
   return {
-    ...summary(m, base),
+    ...summary(m, base, source),
     description,
-    genres: arr(m.category).map((v) => text(obj(v).name)),
-    countries: arr(m.country).map((v) => text(obj(v).name)),
-    actors: arr(m.actor).map(text),
-    director: arr(m.director).map(text),
+    genres: arr(m.category).map((v) => text(obj(v).name)).filter(Boolean),
+    countries: arr(m.country).map((v) => text(obj(v).name)).filter(Boolean),
+    actors: arr(m.actor).map(text).filter(Boolean),
+    director: arr(m.director).map(text).filter(Boolean),
     duration: text(m.time) || null,
     status: text(m.episode_current) || null,
     servers: arr(data.episodes || m.episodes).map((v, i) => {
       const s = obj(v),
-        label = text(s.server_name) || `Nguồn ${i + 1}`;
+        label =
+          text(s.server_name).replace(/\s+/g, " ").trim() || `Nguồn ${i + 1}`;
       return {
         key: encodeURIComponent(label),
         label,

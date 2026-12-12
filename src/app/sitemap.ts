@@ -1,6 +1,7 @@
 import type { MetadataRoute } from "next";
 import { getSiteOrigin } from "@/lib/seo/config";
 import { listMovies } from "@/features/movies/client.server";
+import { DEFAULT_MOVIE_SOURCE } from "@/features/movies/sources";
 
 export const revalidate = 86400; // 24 hours cache
 
@@ -30,7 +31,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   ];
 
   try {
-    const res = await listMovies({ page: 1 });
+    const res = await listMovies({ page: 1 }, DEFAULT_MOVIE_SOURCE);
     if (res.ok && res.data.items) {
       const movieRoutes: MetadataRoute.Sitemap = res.data.items.flatMap((movie) => [
         {

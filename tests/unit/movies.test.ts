@@ -161,4 +161,81 @@ describe("KKPhim data boundary", () => {
       "https://v7.kkphimplayer7.com/20260622/trJXGtSz/index.m3u8",
     );
   });
+
+  it("normalizes VSMov numeric IDs, whitespace in server names, and media hosts", () => {
+    const list = normalizeList(
+      {
+        status: true,
+        items: [
+          {
+            _id: 55104,
+            slug: "co-nhac-phong-hoa-luc",
+            name: "Cổ Nhạc Phong Hoa Lục",
+            origin_name: "The Melody of Love",
+            poster_url:
+              "https://vsmov.com/storage/images/7KPx6G83fcbB3L0vbPvNb4bWOJO.jpg",
+            thumb_url:
+              "https://vsmov.com/storage/images/pemM3xMPeM0gB2jUPWcdhOQaQKw.jpg",
+            year: 2026,
+          },
+        ],
+        pagination: { totalItems: 48, totalItemsPerPage: 24, currentPage: 1, totalPages: 2 },
+      },
+      undefined,
+      "vsmov",
+    );
+
+    expect(list).toMatchObject({
+      page: 1,
+      totalPages: 2,
+      items: [
+        {
+          id: "vsmov:55104",
+          slug: "co-nhac-phong-hoa-luc",
+          title: "Cổ Nhạc Phong Hoa Lục",
+          posterUrl:
+            "https://vsmov.com/storage/images/7KPx6G83fcbB3L0vbPvNb4bWOJO.jpg",
+          thumbUrl:
+            "https://vsmov.com/storage/images/pemM3xMPeM0gB2jUPWcdhOQaQKw.jpg",
+        },
+      ],
+    });
+
+    const detail = normalizeDetail(
+      {
+        status: true,
+        movie: {
+          _id: 55104,
+          slug: "co-nhac-phong-hoa-luc",
+          name: "Cổ Nhạc Phong Hoa Lục",
+          poster_url:
+            "https://vsmov.com/storage/images/7KPx6G83fcbB3L0vbPvNb4bWOJO.jpg",
+          actor: ["Actor 1", ""],
+          director: [],
+        },
+        episodes: [
+          {
+            server_name: "Vietsub\r\n                        #1",
+            server_data: [
+              {
+                name: "1",
+                slug: "tap-1",
+                filename: "1",
+                link_embed:
+                  "https://v8.streamvsmov.com/video/ffe1eca3-ec4b-4060-be04-69c47e59be98",
+              },
+            ],
+          },
+        ],
+      },
+      "vsmov",
+    );
+
+    expect(detail.id).toBe("vsmov:55104");
+    expect(detail.actors).toEqual(["Actor 1"]);
+    expect(detail.servers[0].label).toBe("Vietsub #1");
+    expect(detail.servers[0].episodes[0].embedUrl).toBe(
+      "https://v8.streamvsmov.com/video/ffe1eca3-ec4b-4060-be04-69c47e59be98",
+    );
+  });
 });

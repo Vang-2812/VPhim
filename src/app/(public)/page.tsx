@@ -2,12 +2,19 @@ import Link from "next/link";
 import { Suspense } from "react";
 import { ArrowUpRight, Play, ChevronRight } from "lucide-react";
 import { listMovies, getMovie } from "@/features/movies/client.server";
+import { getActiveMovieSource } from "@/features/movies/source.server";
+import {
+  getHomeGenreChips,
+  getMovieSourceMeta,
+} from "@/features/movies/sources";
 import { MovieGrid } from "@/features/movies/movie-grid";
 import { Feedback, RetryLink } from "@/components/ui/feedback";
 import { ContinueStrip } from "@/features/playback/continue-strip";
 export const dynamic = "force-dynamic";
 export default async function Home() {
-  const result = await listMovies({ page: 1 });
+  const source = await getActiveMovieSource();
+  const sourceMeta = getMovieSourceMeta(source);
+  const result = await listMovies({ page: 1 }, source);
   if (!result.ok)
     return (
       <div className="container">
@@ -25,7 +32,7 @@ export default async function Home() {
     );
   const movies = result.data.items,
     first = movies[0],
-    detail = first ? await getMovie(first.slug) : null,
+    detail = first ? await getMovie(first.slug, source) : null,
     featured = detail?.ok ? detail.data : first;
   return (
     <>
@@ -42,7 +49,7 @@ export default async function Home() {
               )}
             </div>
             <div className="hero-copy">
-              <p className="hero-eyebrow">Phim mới cập nhật</p>
+              <p className="hero-eyebrow">Phim mới cập nhật · {sourceMeta.label}</p>
               <h1>{featured.title}</h1>
               <div className="hero-meta">
                 {featured.year && <span>{featured.year}</span>}
@@ -70,13 +77,7 @@ export default async function Home() {
           </section>
         )}
         <div className="genre-links">
-          {[
-            ["hanh-dong", "Hành động"],
-            ["tinh-cam", "Tình cảm"],
-            ["hai-huoc", "Hài hước"],
-            ["khoa-hoc", "Khoa học"],
-            ["kinh-di", "Kinh dị"],
-          ].map(([slug, name]) => (
+          {getHomeGenreChips(source).map(([slug, name]) => (
             <Link key={slug} href={"/kham-pha?category=" + slug}>
               {name}
               <ChevronRight size={14} />

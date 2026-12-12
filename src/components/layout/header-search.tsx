@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { Film, Search } from "lucide-react";
+import type { MovieSourceId } from "@/features/movies/sources";
 
 type Suggestion = {
   slug: string;
@@ -17,7 +18,11 @@ type SearchState =
   | { kind: "ready"; items: Suggestion[] }
   | { kind: "error"; items: Suggestion[]; message: string };
 
-export function HeaderSearch(): React.JSX.Element {
+export function HeaderSearch({
+  source,
+}: {
+  source?: MovieSourceId;
+} = {}): React.JSX.Element {
   const [value, setValue] = useState("");
   const [open, setOpen] = useState(false);
   const [state, setState] = useState<SearchState>({ kind: "idle", items: [] });
@@ -31,13 +36,14 @@ export function HeaderSearch(): React.JSX.Element {
     const controller = new AbortController();
     const timer = window.setTimeout(async () => {
       try {
-        const response = await fetch(
-          "/api/search-suggestions?keyword=" + encodeURIComponent(keyword),
-          {
-            signal: controller.signal,
-            headers: { accept: "application/json" },
-          },
-        );
+        const url =
+          "/api/search-suggestions?keyword=" +
+          encodeURIComponent(keyword) +
+          (source ? "&source=" + encodeURIComponent(source) : "");
+        const response = await fetch(url, {
+          signal: controller.signal,
+          headers: { accept: "application/json" },
+        });
         const data = (await response.json()) as {
           items?: Suggestion[];
           error?: string;
@@ -66,7 +72,7 @@ export function HeaderSearch(): React.JSX.Element {
       window.clearTimeout(timer);
       controller.abort();
     };
-  }, [keyword]);
+  }, [keyword, source]);
 
   useEffect(() => {
     const closeOutside = (event: PointerEvent) => {

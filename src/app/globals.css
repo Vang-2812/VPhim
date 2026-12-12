@@ -284,6 +284,45 @@ legend {
   padding: var(--space-xs) var(--space-md);
   border-radius: var(--radius-input);
 }
+.header-source {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 36px;
+  padding: 0 10px;
+  border: 1px solid var(--color-rule);
+  border-radius: var(--radius-input);
+  background: var(--color-paper-2);
+  color: var(--color-ink-2);
+  font-size: 13px;
+  transition: border-color 0.15s;
+}
+.header-source:hover,
+.header-source:focus-within {
+  border-color: var(--color-accent);
+}
+.header-source[data-pending="true"] {
+  opacity: 0.65;
+}
+.header-source select {
+  width: auto;
+  min-height: 32px;
+  padding: 4px 2px;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  color: var(--color-ink);
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.header-source select:focus-visible {
+  outline: none;
+}
+.header-source select option {
+  background: var(--color-paper-2);
+  color: var(--color-ink);
+}
 .header-search {
   position: relative;
   width: clamp(220px, 24vw, 330px);
@@ -1743,6 +1782,15 @@ legend {
     font-size: 12px;
     padding: var(--space-xs) var(--space-sm);
   }
+  .header-source {
+    min-height: 32px;
+    padding: 0 8px;
+    font-size: 12px;
+  }
+  .header-source select {
+    min-height: 28px;
+    font-size: 12px;
+  }
   .header-account > svg {
     display: none;
   }
@@ -2094,12 +2142,16 @@ html {
   .header-actions {
     display: contents;
   }
-  .header-account {
+  .header-source {
     order: 2;
     margin-left: auto;
   }
-  .header-search {
+  .header-account {
     order: 3;
+    margin-left: 0;
+  }
+  .header-search {
+    order: 4;
     width: 100%;
     flex: 1 0 100%;
   }

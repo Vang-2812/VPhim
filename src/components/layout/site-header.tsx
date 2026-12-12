@@ -1,10 +1,16 @@
 import Link from "next/link";
 import { UserRound } from "lucide-react";
 import { getOptionalMember } from "@/features/auth/context.server";
+import { getActiveMovieSource } from "@/features/movies/source.server";
 import { VPhimLogo } from "@/components/ui/logo";
 import { HeaderSearch } from "./header-search";
+import {
+  SourceSwitcher,
+  SourceSwitcherFallback,
+} from "./source-switcher";
 import { SiteNav, SiteNavFallback } from "./site-nav";
 import { Suspense } from "react";
+
 async function HeaderAccount() {
   const member = await getOptionalMember();
   return (
@@ -17,6 +23,17 @@ async function HeaderAccount() {
     </Link>
   );
 }
+
+async function HeaderSource() {
+  const source = await getActiveMovieSource();
+  return <SourceSwitcher initialSource={source} />;
+}
+
+async function HeaderSearchWithSource() {
+  const source = await getActiveMovieSource();
+  return <HeaderSearch source={source} />;
+}
+
 export function SiteHeader() {
   return (
     <header className="site-header">
@@ -28,7 +45,12 @@ export function SiteHeader() {
           <SiteNav />
         </Suspense>
         <div className="header-actions">
-          <HeaderSearch />
+          <Suspense fallback={<HeaderSearch />}>
+            <HeaderSearchWithSource />
+          </Suspense>
+          <Suspense fallback={<SourceSwitcherFallback />}>
+            <HeaderSource />
+          </Suspense>
           <Suspense
             fallback={
               <span className="header-account" aria-busy="true">

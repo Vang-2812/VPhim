@@ -6,6 +6,7 @@ const imageHosts = [
   "phim.nguonc.com",
   "phimimg.net",
   "phimapi.net",
+  "vsmov.com",
 ];
 
 const hlsPatterns = [
@@ -17,10 +18,14 @@ const hlsPatterns = [
   /^([a-z0-9-]+\.)?vphimmoi\.com$/i,
   /^([a-z0-9-]+\.)?kvp\d*\.com$/i,
   /^([a-z0-9-]+\.)?opstream\d*\.(com|org|net)$/i,
+  /^([a-z0-9-]+\.)?streamvsmov\.com$/i,
+  /^([a-z0-9-]+\.)?vsmov\.com$/i,
 ];
 
 const embedPatterns = [
   /^player\.(phimapi|kkphim)\.(com|net)$/i,
+  /^([a-z0-9-]+\.)?streamvsmov\.com$/i,
+  /^([a-z0-9-]+\.)?vsmov\.com$/i,
 ];
 
 export function safeMediaUrl(

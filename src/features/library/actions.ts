@@ -4,10 +4,24 @@ import { revalidatePath } from "next/cache";
 import { requireMember } from "@/features/auth/context.server";
 import { createServerSupabase } from "@/lib/supabase/server";
 import { getMovie } from "@/features/movies/client.server";
+import { getActiveMovieSource } from "@/features/movies/source.server";
 import { ensureMovieRef } from "./movie-ref.server";
 import { errorResult, fail, type Result } from "@/lib/result";
 const uuid = z.string().uuid(),
   nameSchema = z.string().trim().min(1).max(80);
+async function findActiveMovieRefId(
+  c: Awaited<ReturnType<typeof createServerSupabase>>,
+  slug: string,
+): Promise<string | undefined> {
+  const source = await getActiveMovieSource();
+  const baseQuery = c.from("movie_refs").select("id").eq("slug", slug);
+  const { data } = await (
+    source === "vsmov"
+      ? baseQuery.like("provider_id", "vsmov:%")
+      : baseQuery.not("provider_id", "like", "vsmov:%")
+  ).maybeSingle();
+  return data?.id;
+}
 export async function setFavorite(
   slug: string,
   selected: boolean,
@@ -33,17 +47,13 @@ export async function setFavorite(
         );
       if (error) throw error;
     } else {
-      const { data: ref } = await c
-        .from("movie_refs")
-        .select("id")
-        .eq("slug", slug)
-        .maybeSingle();
-      if (ref) {
+      const refId = await findActiveMovieRefId(c, slug);
+      if (refId) {
         const { error } = await c
           .from("favorites")
           .delete()
           .eq("user_id", m.userId)
-          .eq("movie_ref_id", ref.id);
+          .eq("movie_ref_id", refId);
         if (error) throw error;
       }
     }
@@ -132,12 +142,7 @@ export async function setPlaylistMovie(
       if (!r.ok) return r;
       movieId = (await ensureMovieRef(r.data)).id;
     } else {
-      const { data } = await c
-        .from("movie_refs")
-        .select("id")
-        .eq("slug", slug)
-        .maybeSingle();
-      movieId = data?.id;
+      movieId = await findActiveMovieRefId(c, slug);
     }
     if (!movieId) return { ok: true, data: null };
     const { error } = present

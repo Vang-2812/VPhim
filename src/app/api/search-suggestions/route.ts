@@ -1,10 +1,16 @@
 import { listMovies } from "@/features/movies/client.server";
+import { parseMovieSource } from "@/features/movies/sources";
 
 export async function GET(request: Request): Promise<Response> {
-  const keyword = new URL(request.url).searchParams.get("keyword")?.trim().slice(0, 120) || "";
+  const searchParams = new URL(request.url).searchParams;
+  const keyword = searchParams.get("keyword")?.trim().slice(0, 120) || "";
   if (keyword.length < 2) return Response.json({ items: [] });
 
-  const result = await listMovies({ page: 1, keyword });
+  const rawSource = searchParams.get("source");
+  const result = rawSource
+    ? await listMovies({ page: 1, keyword }, parseMovieSource(rawSource))
+    : await listMovies({ page: 1, keyword });
+
   if (!result.ok) {
     return Response.json(
       { items: [], error: result.message },
@@ -22,6 +28,12 @@ export async function GET(request: Request): Promise<Response> {
         quality: movie.quality,
       })),
     },
-    { headers: { "Cache-Control": "public, s-maxage=120, stale-while-revalidate=300" } },
+    {
+      headers: {
+        "Cache-Control": rawSource
+          ? "public, s-maxage=120, stale-while-revalidate=300"
+          : "private, no-cache",
+      },
+    },
   );
 }

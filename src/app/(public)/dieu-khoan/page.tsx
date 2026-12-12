@@ -59,8 +59,9 @@ export default function TermsPage() {
             <p>
               VPhim cung cấp giao diện khám phá phim và các tiện ích tài khoản.
               Danh mục, hình ảnh, thông tin tập và địa chỉ nguồn phát được lấy
-              từ API KKPhim. Trình duyệt có thể phát video trực tiếp từ nguồn
-              bên thứ ba hoặc qua trình phát nhúng của họ.
+              từ các nguồn API công khai (như KKPhim, VSMov). Trình duyệt có thể
+              phát video trực tiếp từ nguồn bên thứ ba hoặc qua trình phát nhúng
+              của họ.
             </p>
             <p>
               Máy chủ ứng dụng VPhim không tải lên, lưu trữ hay chuyển tiếp tệp

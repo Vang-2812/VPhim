@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { Search, SlidersHorizontal } from "lucide-react";
 import { listMovies, getCatalogs } from "@/features/movies/client.server";
+import { getActiveMovieSource } from "@/features/movies/source.server";
 import { parseBrowseQuery, movieTypes } from "@/features/movies/query";
 import { MovieGrid } from "@/features/movies/movie-grid";
 import { Feedback, RetryLink } from "@/components/ui/feedback";
@@ -32,9 +33,10 @@ export default async function Browse({
   for (const [k, v] of Object.entries(params))
     if (typeof v === "string") p.set(k, v);
   const query = parseBrowseQuery(p);
+  const source = await getActiveMovieSource();
   const [result, catalog] = await Promise.all([
-    listMovies(query),
-    getCatalogs(),
+    listMovies(query, source),
+    getCatalogs(source),
   ]);
   return (
     <div className="container page-space">
@@ -115,8 +117,9 @@ export default async function Browse({
           </button>
         </div>
         <p className="muted">
-          Khi tìm theo tên, chọn “Tất cả loại phim”. Bạn vẫn có thể kết hợp thể
-          loại, quốc gia và năm.
+          {source === "vsmov"
+            ? "Đang dùng nguồn VSMov. Bạn có thể kết hợp từ khóa, loại phim, thể loại, quốc gia và năm."
+            : "Khi tìm theo tên, chọn “Tất cả loại phim”. Bạn vẫn có thể kết hợp thể loại, quốc gia và năm."}
         </p>
       </form>
       <section className="movie-section">

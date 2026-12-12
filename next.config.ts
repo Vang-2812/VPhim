@@ -7,6 +7,8 @@ const config: NextConfig = {
       { protocol: "https", hostname: "phimimg.com" },
       { protocol: "https", hostname: "image.tmdb.org" },
       { protocol: "https", hostname: "phimapi.com" },
+      { protocol: "https", hostname: "vsmov.com" },
+      { protocol: "https", hostname: "**.vsmov.com" },
     ],
   },
   experimental: { serverActions: { bodySizeLimit: "3mb" } },
