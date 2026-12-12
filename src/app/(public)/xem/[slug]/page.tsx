@@ -4,6 +4,10 @@ import type { Metadata } from "next";
 import type { MovieDetail } from "@/features/movies/types";
 import { notFound } from "next/navigation";
 import { getMovie } from "@/features/movies/client.server";
+import {
+  isVsmovEmbedUrl,
+  resolveVsmovStream,
+} from "@/features/movies/vsmov-stream.server";
 import { selectPlayback } from "@/features/playback/selection";
 import { WatchScreen } from "@/features/playback/watch-screen";
 import { getMovieResume } from "@/features/playback/progress.server";
@@ -151,17 +155,32 @@ async function WatchContent({
     }
   }
   const s = selectPlayback(movie, { serverKey, episodeKey });
+  let selection = s.ok ? s.data : null;
+  if (selection?.mode === "embed" && isVsmovEmbedUrl(selection.episode.embedUrl)) {
+    const resolved = await resolveVsmovStream(selection.episode.embedUrl);
+    if (resolved) {
+      selection = {
+        ...selection,
+        mode: "hls",
+        episode: {
+          ...selection.episode,
+          hlsUrl: resolved.hlsUrl,
+          subtitles: resolved.subtitles,
+        },
+      };
+    }
+  }
   return (
     <>
-      {s.ok ? (
+      {selection ? (
         <WatchScreen
-          key={s.data.server.key + "/" + s.data.episode.key}
+          key={selection.server.key + "/" + selection.episode.key}
           movie={movie}
-          selection={s.data}
+          selection={selection}
           member={Boolean(await getOptionalMember())}
         />
       ) : (
-        <Feedback title="Chọn lại tập phim" message={s.message}>
+        <Feedback title="Chọn lại tập phim" message={s.ok ? "" : s.message}>
           <Link className="button" href={"/phim/" + movie.slug}>
             Xem danh sách tập
           </Link>

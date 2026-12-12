@@ -1,19 +1,62 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type Hls from "hls.js";
+import type { SubtitleTrack } from "@/features/movies/types";
 import type { PlaybackSelection } from "./selection";
 import type { PlaybackSample } from "./types";
 import { resumePosition } from "./progress-client";
 import {
   getPlayerPreferences,
   setPlayerVolume,
+  setPlayerPlaybackRate,
+  setPlayerSubtitleLang,
   getVideoFilterSettings,
   setVideoFilterSettings,
 } from "./storage";
 import { type VideoFilterSettings, getVideoFilterCSS } from "./filters";
 import { VideoFilterDefs } from "./video-filter-defs";
 import { CustomControls } from "./custom-controls";
+import { createTsSanitizingLoader, isVsmovStreamUrl } from "./hls-loader";
+
+function isSameSubtitleFamily(a: string, b: string): boolean {
+  const norm = (v: string) => {
+    const lower = v.toLowerCase();
+    if (lower === "vi" || lower === "vie") return "vi";
+    if (lower === "en" || lower === "eng") return "en";
+    if (lower === "zh" || lower === "chi" || lower === "zho") return "zh";
+    if (lower === "ko" || lower === "kor") return "ko";
+    if (lower === "ja" || lower === "jpn") return "ja";
+    return lower;
+  };
+  return norm(a) === norm(b);
+}
+
+function resolveInitialSubtitleId(
+  subtitles: SubtitleTrack[],
+  preferredLang: string,
+): string | null {
+  if (!subtitles.length || preferredLang === "off") return null;
+  const preferred = subtitles.find((t) =>
+    isSameSubtitleFamily(t.lang, preferredLang),
+  );
+  if (preferred) return preferred.id;
+  const vietnamese = subtitles.find((t) => isSameSubtitleFamily(t.lang, "vie"));
+  return vietnamese ? vietnamese.id : subtitles[0].id;
+}
+
+function syncTextTracks(
+  el: HTMLVideoElement | null,
+  activeId: string | null,
+  tracks: SubtitleTrack[],
+): void {
+  if (!el || !el.textTracks) return;
+  for (let i = 0; i < el.textTracks.length; i++) {
+    const meta = tracks[i];
+    el.textTracks[i].mode =
+      meta && meta.id === activeId ? "showing" : "disabled";
+  }
+}
 
 export function VideoPlayer({
   selection,
@@ -40,14 +83,26 @@ export function VideoPlayer({
   const [duration, setDuration] = useState(0);
   const [bufferedEnd, setBufferedEnd] = useState(0);
   const [isPlaying, setIsPlaying] = useState(false);
-  const [playbackRate, setPlaybackRate] = useState(1.0);
+  const [playbackRate, setPlaybackRate] = useState(
+    () => getPlayerPreferences().playbackRate,
+  );
   const [isFullscreen, setIsFullscreen] = useState(false);
   const [isIdle, setIsIdle] = useState(false);
   const idleTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-  // Persistent volume and mute
+  // Persistent volume, mute, and subtitle selection
   const [volume, setVolume] = useState(() => getPlayerPreferences().volume);
   const [muted, setMuted] = useState(() => getPlayerPreferences().muted);
+  const subtitles = useMemo(
+    () => selection.episode.subtitles ?? [],
+    [selection.episode.subtitles],
+  );
+  const [activeSubtitleId, setActiveSubtitleId] = useState<string | null>(() =>
+    resolveInitialSubtitleId(
+      selection.episode.subtitles ?? [],
+      getPlayerPreferences().subtitleLang,
+    ),
+  );
 
   // Video filter settings
   const [videoFilter, setVideoFilter] = useState<VideoFilterSettings>(() =>
@@ -105,11 +160,12 @@ export function VideoPlayer({
     restored.current = false;
     setError("");
 
+    const isVsmov = isVsmovStreamUrl(selection.episode.hlsUrl);
     void import("hls.js")
       .then(({ default: HlsClass }) => {
         if (cancelled) return;
         if (!HlsClass.isSupported()) {
-          if (el.canPlayType("application/vnd.apple.mpegurl"))
+          if (!isVsmov && el.canPlayType("application/vnd.apple.mpegurl"))
             el.src = selection.episode.hlsUrl!;
           else
             errorHandlerRef.current("Trình duyệt chưa hỗ trợ nguồn HLS này.");
@@ -120,6 +176,9 @@ export function VideoPlayer({
           maxBufferLength: 30,
           maxMaxBufferLength: 60,
           frontBufferFlushThreshold: 60,
+          ...(isVsmov && HlsClass.DefaultConfig?.loader
+            ? { fLoader: createTsSanitizingLoader(HlsClass.DefaultConfig.loader) }
+            : {}),
         });
         hls.loadSource(selection.episode.hlsUrl!);
         hls.attachMedia(el);
@@ -176,6 +235,18 @@ export function VideoPlayer({
   useEffect(() => {
     applyVideoVolume(volume, muted);
   }, [volume, muted, applyVideoVolume]);
+
+  // Apply playbackRate whenever changed
+  useEffect(() => {
+    if (video.current) {
+      video.current.playbackRate = playbackRate;
+    }
+  }, [playbackRate]);
+
+  // Sync text tracks when subtitle choice changes
+  useEffect(() => {
+    syncTextTracks(video.current, activeSubtitleId, subtitles);
+  }, [activeSubtitleId, subtitles]);
 
   // Fullscreen change listener
   useEffect(() => {
@@ -266,10 +337,23 @@ export function VideoPlayer({
 
   const handlePlaybackRateChange = useCallback((rate: number) => {
     setPlaybackRate(rate);
+    setPlayerPlaybackRate(rate);
     if (video.current) {
       video.current.playbackRate = rate;
     }
   }, []);
+
+  const handleSubtitleChange = useCallback(
+    (nextId: string | null) => {
+      setActiveSubtitleId(nextId);
+      const lang = nextId
+        ? subtitles.find((track) => track.id === nextId)?.lang || "off"
+        : "off";
+      setPlayerSubtitleLang(lang);
+      syncTextTracks(video.current, nextId, subtitles);
+    },
+    [subtitles],
+  );
 
   const handleToggleFullscreen = useCallback(() => {
     const stage = containerRef.current;
@@ -439,10 +523,14 @@ export function VideoPlayer({
             ref={video}
             style={filterStyle}
             poster={posterUrl || undefined}
+            crossOrigin={subtitles.length > 0 ? "anonymous" : undefined}
             playsInline
             preload="metadata"
             onClick={handlePlayPause}
             onPlay={() => {
+              if (video.current) {
+                video.current.playbackRate = playbackRate;
+              }
               setIsPlaying(true);
               resetIdleTimer();
             }}
@@ -472,6 +560,8 @@ export function VideoPlayer({
               if (el) {
                 setDuration(el.duration);
                 applyVideoVolume(volume, muted);
+                el.playbackRate = playbackRate;
+                syncTextTracks(el, activeSubtitleId, subtitles);
                 if (initialPosition && !restored.current) {
                   el.currentTime = resumePosition(
                     initialPosition.position,
@@ -482,7 +572,18 @@ export function VideoPlayer({
                 }
               }
             }}
-          />
+          >
+            {subtitles.map((track) => (
+              <track
+                key={track.id}
+                kind="subtitles"
+                src={track.url}
+                srcLang={track.lang}
+                label={track.label}
+                default={track.id === activeSubtitleId}
+              />
+            ))}
+          </video>
           <CustomControls
             currentTime={currentTime}
             duration={duration}
@@ -498,6 +599,9 @@ export function VideoPlayer({
             onVolumeChange={handleVolumeChange}
             playbackRate={playbackRate}
             onPlaybackRateChange={handlePlaybackRateChange}
+            subtitles={subtitles}
+            activeSubtitleId={activeSubtitleId}
+            onSubtitleChange={handleSubtitleChange}
             onToggleFullscreen={handleToggleFullscreen}
             isFullscreen={isFullscreen}
             onTogglePip={handleTogglePip}

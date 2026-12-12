@@ -9,12 +9,19 @@ export interface MovieSummary {
   quality: string | null;
   language: string | null;
 }
+export interface SubtitleTrack {
+  id: string;
+  lang: string;
+  label: string;
+  url: string;
+}
 export interface Episode {
   key: string;
   label: string;
   slug: string;
   hlsUrl: string | null;
   embedUrl: string | null;
+  subtitles?: SubtitleTrack[];
 }
 export interface MovieServer {
   key: string;

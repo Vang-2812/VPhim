@@ -21,6 +21,8 @@ import {
   FILTER_PRESETS,
   PRESET_LABELS,
 } from "./filters";
+import { SUPPORTED_PLAYBACK_RATES } from "./storage";
+import type { SubtitleTrack } from "@/features/movies/types";
 
 export function formatTime(seconds: number): string {
   if (!Number.isFinite(seconds) || seconds < 0) return "00:00";
@@ -55,10 +57,13 @@ export interface CustomControlsProps {
   isPipSupported?: boolean;
   videoFilter?: VideoFilterSettings;
   onVideoFilterChange?: (filter: VideoFilterSettings) => void;
+  subtitles?: SubtitleTrack[];
+  activeSubtitleId?: string | null;
+  onSubtitleChange?: (subtitleId: string | null) => void;
   isIdle?: boolean;
 }
 
-const PLAYBACK_RATES = [0.5, 0.75, 1.0, 1.25, 1.5, 2.0];
+const PLAYBACK_RATES = SUPPORTED_PLAYBACK_RATES;
 
 export function CustomControls({
   currentTime,
@@ -80,10 +85,16 @@ export function CustomControls({
   isPipSupported = true,
   videoFilter = FILTER_PRESETS.none,
   onVideoFilterChange,
+  subtitles = [],
+  activeSubtitleId = null,
+  onSubtitleChange,
   isIdle = false,
 }: CustomControlsProps) {
   const [showSettings, setShowSettings] = useState(false);
-  const [settingsView, setSettingsView] = useState<"main" | "speed" | "filters">("main");
+  const [settingsView, setSettingsView] = useState<
+    "main" | "speed" | "filters" | "subtitles"
+  >("main");
+  const activeSubtitle = subtitles.find((s) => s.id === activeSubtitleId);
   const [isScrubbing, setIsScrubbing] = useState(false);
   const [hoverTime, setHoverTime] = useState<number | null>(null);
   const [hoverPosition, setHoverPosition] = useState<number>(0);
@@ -324,6 +335,68 @@ export function CustomControls({
                         <ChevronRight size={14} />
                       </span>
                     </button>
+                    {subtitles.length > 0 && (
+                      <button
+                        type="button"
+                        className="player-settings-nav-item"
+                        onClick={() => setSettingsView("subtitles")}
+                      >
+                        <span className="player-settings-nav-label">
+                          Phụ đề
+                        </span>
+                        <span className="player-settings-nav-val">
+                          {activeSubtitle ? activeSubtitle.label : "Tắt"}
+                          <ChevronRight size={14} />
+                        </span>
+                      </button>
+                    )}
+                  </>
+                )}
+
+                {settingsView === "subtitles" && (
+                  <>
+                    <div className="player-settings-header with-back">
+                      <button
+                        type="button"
+                        className="player-settings-back-btn"
+                        onClick={() => setSettingsView("main")}
+                        aria-label="Quay lại cài đặt"
+                      >
+                        <ChevronLeft size={16} />
+                        <span>Phụ đề</span>
+                      </button>
+                    </div>
+                    <div className="player-settings-list">
+                      <button
+                        type="button"
+                        className={`player-settings-item ${
+                          activeSubtitleId === null ? "active" : ""
+                        }`}
+                        onClick={() => {
+                          onSubtitleChange?.(null);
+                          setShowSettings(false);
+                          setSettingsView("main");
+                        }}
+                      >
+                        Tắt
+                      </button>
+                      {subtitles.map((track) => (
+                        <button
+                          key={track.id}
+                          type="button"
+                          className={`player-settings-item ${
+                            activeSubtitleId === track.id ? "active" : ""
+                          }`}
+                          onClick={() => {
+                            onSubtitleChange?.(track.id);
+                            setShowSettings(false);
+                            setSettingsView("main");
+                          }}
+                        >
+                          {track.label}
+                        </button>
+                      ))}
+                    </div>
                   </>
                 )}
 

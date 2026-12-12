@@ -1413,6 +1413,14 @@ legend {
   border: 0;
   background: var(--color-paper-2);
 }
+.video-stage video::cue {
+  color: #fff;
+  background: rgba(12, 12, 14, 0.72);
+  font-family: var(--font-body);
+  font-size: clamp(14px, 2vw, 22px);
+  line-height: 1.45;
+  text-shadow: 0 1px 4px rgba(0, 0, 0, 0.85);
+}
 .player-error {
   display: flex;
   flex-direction: column;

@@ -28,9 +28,14 @@ const embedPatterns = [
   /^([a-z0-9-]+\.)?vsmov\.com$/i,
 ];
 
+const subtitlePatterns = [
+  /^([a-z0-9-]+\.)?streamvsmov\.com$/i,
+  /^([a-z0-9-]+\.)?vsmov\.com$/i,
+];
+
 export function safeMediaUrl(
   value: unknown,
-  kind: "image" | "hls" | "embed",
+  kind: "image" | "hls" | "embed" | "subtitle",
 ): string | null {
   if (typeof value !== "string" || !value.startsWith("https://")) return null;
   try {
@@ -47,6 +52,11 @@ export function safeMediaUrl(
     if (kind === "embed") {
       const match = embedPatterns.some((pattern) => pattern.test(u.hostname));
       return match ? u.href : null;
+    }
+
+    if (kind === "subtitle") {
+      const match = subtitlePatterns.some((pattern) => pattern.test(u.hostname));
+      return match && /\.vtt$/i.test(u.pathname) ? u.href : null;
     }
 
     // kind === "hls"
